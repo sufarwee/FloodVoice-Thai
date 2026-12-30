@@ -47,6 +47,8 @@ class InstagramFetcher(BaseFetcher):
                         author=item.get("ownerUsername"),
                         published_at=str(item.get("timestamp", ""))
                     ))
+        except ImportError:
+            print("Instagram: ตั้ง APIFY_TOKEN ไว้ แต่ยังไม่ได้ติดตั้ง apify-client จึงข้ามแหล่งนี้ (ติดตั้ง: pip install apify-client)")
         except Exception as e:
             print(f"Instagram fetch error: {e}")
 

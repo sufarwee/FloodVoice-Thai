@@ -1,19 +1,14 @@
-FROM python:3.11-slim
+FROM python:3.12-slim
 
-# ติดตั้ง ffmpeg สำหรับตัดและแปลงไฟล์เสียง/วิดีโอ
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends ffmpeg curl && \
-    rm -rf /var/lib/apt/lists/*
+# REQS เลือกได้: requirements-web.txt (เว็บ เล็ก) หรือ requirements.txt (ตัวสแกน ต้องมี ffmpeg)
+ARG REQS=requirements.txt
 
 WORKDIR /app
+COPY requirements*.txt ./
+RUN if [ "$REQS" = requirements.txt ]; then \
+      apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*; \
+    fi && pip install --no-cache-dir -r "$REQS"
 
-# ติดตั้ง dependencies
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-
-# คัดลอกซอร์สโค้ดเข้า container
 COPY . .
-
 ENV PYTHONUNBUFFERED=1
-
 CMD ["python", "main.py", "--scan"]

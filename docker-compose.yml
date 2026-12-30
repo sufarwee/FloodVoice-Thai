@@ -1,14 +1,26 @@
-version: '3.8'
+# เปิดเว็บ:            docker compose up -d --build
+# เปิดเว็บและตัวสแกน:  docker compose --profile scan up -d --build
+x-common: &common
+  restart: unless-stopped
+  env_file:
+    - path: .env
+      required: false
 
 services:
+  web:
+    <<: *common
+    build:
+      context: .
+      args: { REQS: requirements-web.txt }
+    command: python main.py --web --host 0.0.0.0
+    ports: ["8000:8000"]
+    volumes: ["./database:/app/database"]
+
   floodvoice-scanner:
+    <<: *common
+    profiles: [scan]
     build: .
-    container_name: floodvoice_node
-    restart: unless-stopped
-    env_file:
-      - .env
     volumes:
-      # แมปไดเรกทอรี Obsidian และฐานข้อมูล SQLite ออกมาที่โฮสต์
-      - ./obsidian_vault:/app/obsidian_vault
       - ./database:/app/database
+      - ./obsidian_vault:/app/obsidian_vault
       - ./keywords.json:/app/keywords.json

@@ -3,8 +3,10 @@ from config import YOUTUBE_API_KEY
 from .base import BaseFetcher, SocialFeedItem
 
 class YouTubeFetcher(BaseFetcher):
-    def __init__(self, api_key: Optional[str] = None):
+    def __init__(self, api_key: Optional[str] = None, allow_ytdlp: bool = True):
         self.api_key = api_key or YOUTUBE_API_KEY
+        # การสแกนอัตโนมัติใช้ได้เฉพาะ API ทางการ (เงื่อนไข YouTube ห้ามดึงข้อมูลอัตโนมัติ)
+        self.allow_ytdlp = allow_ytdlp
 
     def search_by_keywords(self, keywords: List[str], max_results: int = 5) -> List[SocialFeedItem]:
         results: List[SocialFeedItem] = []
@@ -15,10 +17,10 @@ class YouTubeFetcher(BaseFetcher):
             try:
                 results.extend(self._search_with_api(query_str, max_results=max_results))
             except Exception as e:
-                print(f"YouTube Data API error: {e}, falling back to yt-dlp search...")
+                print(f"YouTube Data API error: {type(e).__name__}")  # ข้อความเต็มมี key ใน URL
 
         # 2. ถ้าไม่มี API Key หรือ API ล้มเหลว ให้ใช้ yt-dlp search
-        if not results:
+        if not results and self.allow_ytdlp:
             results.extend(self._search_with_ytdlp(query_str, max_results=max_results))
 
         return results
@@ -82,7 +84,7 @@ class YouTubeFetcher(BaseFetcher):
                         url=video_url,
                         title=entry.get("title", ""),
                         caption=entry.get("description") or entry.get("title", ""),
-                        is_live=entry.get("is_live", False),
+                        is_live=entry.get("live_status") == "is_live" or bool(entry.get("is_live")),
                         thumbnail_url=entry.get("thumbnail"),
                         author=entry.get("channel") or entry.get("uploader"),
                         published_at=entry.get("upload_date")

@@ -38,6 +38,8 @@ class TikTokFetcher(BaseFetcher):
                         author=item.get("authorMeta", {}).get("name"),
                         published_at=str(item.get("createTime", ""))
                     ))
+        except ImportError:
+            print("TikTok: ตั้ง APIFY_TOKEN ไว้ แต่ยังไม่ได้ติดตั้ง apify-client จึงข้ามแหล่งนี้ (ติดตั้ง: pip install apify-client)")
         except Exception as e:
             print(f"TikTok fetch error: {e}")
 

@@ -1,0 +1,15 @@
+/* Sufarwee Dunyamat (SufarweeDeDev) — https://github.com/sufarwee */
+body.staff{height:auto;overflow:auto;padding-bottom:60px}
+.wrap{max-width:1080px;margin:auto;padding:0 20px}
+.login{max-width:420px;padding-top:12vh}.login h1{margin-bottom:6px}
+.head{background:var(--strong);color:var(--on-strong)}.head .wrap{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;padding-block:14px}.head h1{font-size:22px;flex:1;min-width:180px}
+.head label{display:flex;gap:8px;align-items:center}.head input{border:0;border-radius:6px;background:#fff;color:var(--ink);min-height:44px;padding:0 12px;width:170px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;padding:16px 0}
+.case{border-top:2px solid var(--strong);padding:16px 0 20px;display:grid;gap:4px 24px}
+.case h2{padding:0;font-size:21px}.case .meta{color:var(--soft);font-size:16px}
+.case dl{display:grid;grid-template-columns:max-content 1fr;gap:2px 14px;margin:0;padding-top:6px}.case dt{color:var(--soft)}.case dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.acts{display:grid;gap:8px;align-content:start;grid-template-columns:1fr 1fr;padding-top:10px}
+.acts .btn{font-size:17px;padding:0 8px;white-space:nowrap}
+.tag{display:inline-block;padding:0 9px;border-radius:5px;font-weight:700;font-size:16px;background:var(--fill)}.tag.CRITICAL,.tag.HIGH{background:var(--red);color:#fff}.tag.MEDIUM{background:var(--yellow);color:var(--ink)}
+.staff #toast{bottom:18px;left:50%}
+@media(min-width:760px){.case{grid-template-columns:1fr 300px}.acts{padding:0}}

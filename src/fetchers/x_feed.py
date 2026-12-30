@@ -49,6 +49,8 @@ class TwitterFetcher(BaseFetcher):
                         author=item.get("author", {}).get("userName"),
                         published_at=item.get("createdAt")
                     ))
+        except ImportError:
+            print("Twitter/X: ตั้ง APIFY_TOKEN ไว้ แต่ยังไม่ได้ติดตั้ง apify-client จึงข้ามแหล่งนี้ (ติดตั้ง: pip install apify-client)")
         except Exception as e:
             print(f"Twitter/X fetch error: {e}")
 

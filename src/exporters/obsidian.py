@@ -2,6 +2,7 @@ import os
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, Any, List
+from src.hazards import label
 from config import OBSIDIAN_EXPORT_DIR
 
 class ObsidianExporter:
@@ -34,7 +35,7 @@ class ObsidianExporter:
         needs_str = "\n".join([f"- [ ] {item}" for item in case.get("needs", [])]) or "- ไม่ได้ระบุ"
 
         content = f"""---
-title: "เคสน้ำท่วม: {province} {district}"
+title: "เคส{label(case.get('hazard_type'))}: {province} {district}"
 date: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
 urgency: {urgency}
 water_level: "{water_level}"
@@ -46,13 +47,13 @@ status: {case.get('case_status', 'OPEN')}
 platform: {case.get('platform', 'Unknown')}
 source_url: "{case.get('source_url', '')}"
 tags:
-  - flood/incident
+  - {case.get('hazard_type') or 'flood'}/incident
   - urgency/{urgency.lower()}
   - water_level/{case.get('water_level_code', 'unknown').lower()}
   - province/{province}
 ---
 
-# {urgency_emoji} — เคสน้ำท่วม {province} ({district})
+# {urgency_emoji} — เคส{label(case.get('hazard_type'))} {province} ({district})
 
 > **ระดับความสูงของน้ำ:** `{water_level}` ({case.get('water_level_code')})
 > **สถานะเคส:** `{case.get('case_status', 'OPEN')}`
@@ -98,7 +99,7 @@ tags:
         dashboard_path = self.export_dir / f"DASHBOARD_{today_str}.md"
 
         # โค้ด Dataview สำหรับผู้ใช้ Obsidian และตาราง Markdown มาตรฐาน
-        content = f"""# 🌊 สรุปสถานการณ์น้ำท่วมประจำวัน ({today_str})
+        content = f"""# สรุปสถานการณ์ภัยประจำวัน ({today_str})
 
 อัปเดตล่าสุด: `{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}`
 

@@ -33,3 +33,7 @@ obsidian_vault/attachments/
 .DS_Store
 .idea/
 .vscode/
+
+# เว็บแอพและเครื่องมือทดสอบ
+.playwright-mcp/
+.impeccable/

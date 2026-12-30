@@ -1,4 +1,5 @@
 import os
+from src.hazards import label
 from typing import Dict, Any, List, Optional
 from config import GOOGLE_SHEET_ID, GOOGLE_SERVICE_ACCOUNT_FILE
 
@@ -17,7 +18,8 @@ SHEET_COLUMNS = [
     "สรุปสถานการณ์",
     "แพลตฟอร์ม",
     "ลิงก์ต้นทาง",
-    "สถานะเคส"
+    "สถานะเคส",
+    "ชนิดภัย"
 ]
 
 class GoogleSheetsExporter:
@@ -81,7 +83,8 @@ class GoogleSheetsExporter:
             case_dict.get("summary", ""),
             case_dict.get("platform", "Unknown"),
             case_dict.get("source_url", ""),
-            case_dict.get("case_status", "OPEN")
+            case_dict.get("case_status", "OPEN"),
+            label(case_dict.get("hazard_type"))
         ]
 
         try:

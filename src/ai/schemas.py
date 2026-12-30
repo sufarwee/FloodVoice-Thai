@@ -16,6 +16,17 @@ class WaterLevelCode(str, Enum):
     LEVEL_5_EMERGENCY = "LEVEL_5_EMERGENCY"  # มิดหัว / มิดชั้น 1 / บนหลังคา / ติดค้างวิกฤต
     LEVEL_UNKNOWN = "LEVEL_UNKNOWN"          # ไม่ได้ระบุหรือประเมินไม่ได้
 
+class HazardType(str, Enum):
+    FLOOD = "flood"
+    WAVE = "wave"
+    FIRE = "fire"
+    CRASH = "crash"
+    STORM = "storm"
+    LANDSLIDE = "landslide"
+    ROAD = "road"
+    QUAKE = "quake"
+    OTHER = "other"
+
 class NormalizedLocation(BaseModel):
     is_bangkok: bool = Field(default=False, description="จริงหากเป็นพื้นที่ในกรุงเทพมหานคร")
     province: Optional[str] = Field(None, description="ชื่อจังหวัดเต็ม เช่น 'ปราจีนบุรี', 'กรุงเทพมหานคร' (ไม่มีคำว่า จังหวัด)")
@@ -27,7 +38,11 @@ class NormalizedLocation(BaseModel):
 
 class DistressReport(BaseModel):
     is_distress: bool = Field(
-        description="จริงหากโพสต์/คลิปนี้เป็นการขอความช่วยเหลือ หรือรายงานเหตุน้ำท่วมที่มีผู้เดือดร้อนจริง"
+        description="จริงหากโพสต์/คลิปนี้เป็นการขอความช่วยเหลือ หรือรายงานเหตุภัยที่มีผู้เดือดร้อนจริง"
+    )
+    hazard_type: HazardType = Field(
+        default=HazardType.FLOOD,
+        description="ชนิดภัย: flood น้ำท่วม, wave คลื่นสูง/ทางน้ำ, fire ไฟไหม้, crash รถชน, storm พายุ/ต้นไม้ล้ม, landslide ดินถล่ม, road ถนนมีปัญหา, quake แผ่นดินไหว, other อื่นๆ"
     )
     urgency_level: UrgencyLevel = Field(
         description="ระดับความด่วนในการเข้าช่วยเหลือ: CRITICAL, HIGH, MEDIUM, LOW"

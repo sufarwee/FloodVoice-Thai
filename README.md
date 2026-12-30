@@ -1,217 +1,108 @@
-🌊 FloodVoice (เสียงน้ำท่วม)
-> **ระบบเฝ้าระวังและคัดกรองสัญญาณขอความช่วยเหลือเหตุน้ำท่วมจาก Social Media**  
-> *Open-Source Disaster Response Pipeline for Detecting Thai Flood Distress Signals*
+# CarePin: เพราะเราไม่เฉย
 
-[![Version: 1.2.0](https://img.shields.io/badge/version-1.2.0-blue.svg)](https://github.com/sufarwee/FloodVoice-Thai/releases)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
-[![Python 3.10+](https://img.shields.io/badge/Python-3.10+-blue.svg)](https://www.python.org/)
-[![Docker Ready](https://img.shields.io/badge/Docker-Ready-green.svg)](https://www.docker.com/)
+**ปักหมุดคนที่รัก เตือนภัยคนรอบตัว** สังคมจะรอด เมื่อเราไม่เฉย (เดิมชื่อ FloodVoice-Thai)
 
-**FloodVoice** คือเครื่องมือโอเพนซอร์สที่สร้างขึ้นเพื่อสนับสนุนการทำงานของ **ทีมกู้ภัย, ศูนย์สั่งการภัยพิบัติ, องค์กรปกครองส่วนท้องถิ่น และอาสาสมัคร** ในการค้นหาเสียงขอความช่วยเหลือของประชาชนที่โพสต์ผ่าน Social Media (Facebook, Instagram, TikTok, YouTube และ X/Twitter) ทั้งในรูปแบบข้อความ, คลิปสั้น Reels/Shorts และ **Live ถ่ายทอดสด**
+เว็บแอพโอเพนซอร์สที่ตอบคำถามเดียวให้เร็วที่สุด: **ตอนนี้รอบบ้านเรามีอะไรต้องระวังไหม**
+รวมน้ำท่วม คลื่นสูง ไฟไหม้ รถชน พายุ ดินถล่ม ถนนมีปัญหา แผ่นดินไหว และฝุ่น PM2.5 ไว้หน้าเดียว ใครเห็นเหตุก็แจ้งได้โดยไม่ต้องสมัคร
 
-ระบบจะถอดเสียงพูดภาษาไทย สกัดระดับความสูงของน้ำ (ตาตุ่ม/เข่า/เอว/อก/คอ/มิดหลังคา) ระบุความต้องการฉุกเฉิน (ยาประจำตัว/นมเด็ก/เรือ/ผู้ป่วยติดเตียง) และจัดพิกัดตามมาตรฐานกรมการปกครอง (DOPA) เพื่อส่งต่อข้อมูลไปยัง **Google Sheets**, **Obsidian Markdown** และ **Telegram** ได้ทันท่วงที
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![Python 3.10+](https://img.shields.io/badge/Python-3.10+-blue.svg)](https://www.python.org/)
 
----
+<img src="docs/home.png" width="250" alt="หน้าแผนที่"> <img src="docs/alerts.png" width="250" alt="หน้าแจ้งเตือน"> <img src="docs/report.png" width="250" alt="หน้าแจ้งเหตุ">
 
-🗺️ แผนผังการทำงาน (System Architecture)
+## จุดเด่น: อยู่ไกลแค่ไหน ก็รู้เหตุที่บ้าน
 
-```mermaid
-flowchart TD
-    subgraph Sources["1. แหล่งข้อมูล Social Media"]
-        FB["Facebook / IG (Posts & Reels)"]
-        TT["TikTok (Videos & Hashtags)"]
-        YT["YouTube (Live Stream & Videos)"]
-        X["X (Twitter)"]
-    end
+ทำงานกรุงเทพฯ แต่พ่อแม่อยู่ต่างจังหวัดใช่ไหม ปัก **บ้านฉัน บ้านแม่ บ้านพ่อ บ้านแฟน บ้านน้า** ไว้พร้อมกัน เห็นทันทีว่าบ้านไหนต้องระวัง
+แล้วเปิดเตือนได้ 2 ทาง
 
-    subgraph Ingestion["2. ดึงข้อมูลและตัดเสียง"]
-        YTDL["yt-dlp Engine\n(สกัดเสียง .mp3 + เฟรมภาพ โดยไม่โหลดไฟล์วิดีโอเต็ม)"]
-    end
+- **มือถือและเบราว์เซอร์** เด้งเตือนแม้ปิดหน้าเว็บ ไม่ต้องตั้งค่าเซิร์ฟเวอร์เพิ่ม แต่เว็บต้องเป็น https (iPhone ต้องเพิ่มแอพไปที่หน้าจอโฮมก่อน)
+- **อีเมล** ผู้ดูแลใส่ `BASE_URL` และ `SMTP_...` ใน `.env` เมื่อพร้อม ช่องอีเมลจะขึ้นในแอพเอง
 
-    subgraph Processing["3. ประมวลผลและจำแนกข้อมูล"]
-        STT["ถอดเสียงพูดภาษาไทย (Thai Speech-to-Text)"]
-        WL["จัดระดับความสูงของน้ำ (ตาตุ่ม/เข่า/เอว/อก/คอ/หลังคา)"]
-        Needs["คัดกรองสิ่งของจำเป็น (ยา/นมเด็ก/เรือ/ผู้ป่วย)"]
-        DOPA["ปรับพิกัดตามมาตรฐานกรมการปกครอง (DOPA)"]
-    end
+ระบบเตือนเฉพาะเหตุอันตรายที่มาจากเครื่องวัด หรือที่มีคนยืนยันแล้ว เรื่องเดิมไม่เตือนซ้ำใน 24 ชั่วโมง
 
-    subgraph Out["4. ปลายทางสำหรับทีมกู้ภัย"]
-        GS["Google Sheets\n(กู้ภัยเปิดดูบนมือถือ + Dropdown รับงาน)"]
-        OB["Obsidian Markdown\n(การ์ดเหตุการณ์ + ตารางสรุปรายวัน)"]
-        TG["Telegram/Line Alert\n(ยิงแจ้งเตือนเข้าห้องกู้ภัยประจำพื้นที่)"]
-    end
+## รู้ล่วงหน้า 7 วัน
 
-    Sources --> YTDL
-    YTDL --> STT
-    STT --> WL
-    WL --> Needs
-    Needs --> DOPA
-    DOPA --> GS
-    DOPA --> OB
-    DOPA --> TG
+แต่ละบ้านบอกด้วยว่าฝนใน 7 วันข้างหน้าหนักผิดปกติไหม เทียบกับสถิติปี 2010-2025 ของพื้นที่นั้นเอง และเตือนน้ำทะเลหนุนใน 23 จังหวัดชายฝั่ง
+ทดสอบย้อนหลังล่วงหน้า 1 วัน จับฝนหนักมากได้ราว 70% และเตือนเกินจริงราว 48% (เทียบข้อมูล ERA5 ไม่ใช่มาตรวัดฝนจริง) จึงแสดงในแอพอย่างเดียว ไม่เด้งเตือน
+
+## ต่างจากแอพอื่นยังไง
+
+- **สรุปเป็นประโยคเดียว** บอกว่ามีอะไร ห่างกี่กิโล ควรทำอะไร ไม่ต้องอ่านแผนที่เอง
+- **แจ้งด้วยการพูดหรือพิมพ์ประโยคเดียว** ระบบแยกชนิดเหตุ ความแรง สิ่งที่ต้องการ และเบอร์ให้
+- **ใช้ได้ตอนเน็ตหลุด** เบอร์ฉุกเฉินเปิดได้ และเหตุที่แจ้งไว้จะส่งเองเมื่อเน็ตกลับมาและเปิดหน้าเว็บอยู่
+- **คนในพื้นที่ช่วยยืนยัน** กด "ยังมีอยู่" หรือ "จบแล้ว" เหตุเก่าจึงไม่ค้างบนแผนที่
+- **มีหน้าทีมกู้ภัย** รับเคส นำทาง ปิดเคส กันสองทีมไปซ้ำที่เดียวกัน
+
+## เปิดใช้ใน 1 นาที (ไม่ต้องมี API key)
+
+```bash
+git clone https://github.com/sufarwee/FloodVoice-Thai.git
+cd FloodVoice-Thai
+docker compose up -d --build
 ```
 
-FlowChart End-to-End Pipeline
+ไม่มี Docker ก็ใช้ Python ได้:
 
-```text
-[ชาวบ้านโพสต์ผ่าน Social Media]
- ├─ Facebook (Reels & Posts)
- ├─ TikTok (Videos & Hashtags)
- ├─ Instagram (Reels & Photos)
- ├─ X / Twitter (Tweets)                      [YouTube Live Stream & Videos]
- │                                                           │
- │ (ส่งคำค้นหา / แฮชแท็ก #น้ำท่วม)                           │ (ค้นหาผ่าน YouTube API)
- ▼                                                           ▼
-┌─────────────────────────────────────────┐   ┌─────────────────────────────┐
-│ ★ APIFY CLOUD ACTORS (ช่วงที่ 1: ดึงฟีด) │   │    YouTube Data API v3      │
-│ • ดึงโพสต์ แคปชัน และลิงก์วิดีโอจาก     │   │ • ดึงคลิปและ Live ถ่ายทอดสด │
-│   FB, IG, TikTok, X ด้วย APIFY_TOKEN    │   │   จากคีย์เวิร์ดจังหวัด      │
-└────────────────────┬────────────────────┘   └──────────────┬──────────────┘
-                     │                                       │
-                     │ ส่ง Video URL ทั้งหมด                 │
-                     └───────────────────┬───────────────────┘
-                                         │
-                                         ▼
-                     ┌───────────────────────────────────────┐
-                     │ ★ yt-dlp Engine (ช่วงที่ 2: ดึงสื่อ)   │
-                     │ • สกัดเฉพาะแทร็กเสียง .mp3 (128k)     │
-                     │ • สกัดภาพคีย์เฟรมตัวอย่างจาก Live     │
-                     └───────────────────┬───────────────────┘
-                                         │
-                                         ▼
-                     ┌───────────────────────────────────────┐
-                     │ ★ AI Processing (ช่วงที่ 3: วิเคราะห์)│
-                     │ 1. ถอดเสียงพูดภาษาไทย (Whisper / STT) │
-                     │ 2. สกัดระดับน้ำ (ตาตุ่ม/เข่า/เอว/อก)  │
-                     │ 3. ตรวจจับยา/นมเด็ก/เรือ/ผู้ป่วยเตียง │
-                     │ 4. ปรับพิกัดมาตรฐาน DOPA (จังหวัด/เขต)│
-                     └───────────────────┬───────────────────┘
-                                         │
-                                         ▼
-                     ┌───────────────────────────────────────┐
-                     │ ★ ฐานข้อมูลกลาง (Supabase / SQLite)    │
-                     │ • ตาราง raw_social_feeds (เก็บฟีดดิบ) │
-                     │ • ตาราง verified_distress_cases (กู้ภัย)
-                     └───────────────────┬───────────────────┘
-                                         │
-         ┌───────────────────────────────┼───────────────────────────────┐
-         ▼                               ▼                               ▼
-[Google Sheets Real-time]        [Obsidian Markdown]             [Telegram/Line Alert Bot]
-• กู้ภัยเปิดผ่านมือถือ           • สร้างการ์ดเคสรายวัน           • ยิงแจ้งเตือนเคสด่วนเข้ากลุ่ม
-• Dropdown เปลี่ยนสถานะเคส       • ตาราง DASHBOARD สรุป          • รองรับคำสั่ง /find แยกอำเภอ
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements-web.txt
+python main.py --web
 ```
 
+- หน้าคนทั่วไป: http://localhost:8000
+- หน้าทีมกู้ภัย: http://localhost:8000/staff.html
 
+รหัสทีมตั้งที่ `STAFF_KEY` ใน `.env` ถ้าไม่ตั้ง ระบบจะสุ่มและพิมพ์ให้ตอนเปิด (ดูด้วย `docker compose logs web`)
 
-### ระบบ Automation เต็มรูปแบบ
+### เปิดให้คนอื่นใช้จริง
 
+1. **ต้องเป็น https** ไม่อย่างนั้นมือถือจะไม่ให้ใช้ตำแหน่งและไมโครโฟน ลองเร็วๆ ได้ด้วย `cloudflared tunnel --url http://localhost:8000`
+2. **ตั้ง `STAFF_KEY` ให้ยาวและเดายาก** หน้านั้นมีเบอร์และที่อยู่ของผู้ขอความช่วยเหลือ
+3. **ต้องมีทีมเฝ้าหน้ากู้ภัยจริง** ถ้าไม่มีคนรับเคส อย่าประชาสัมพันธ์ว่าเป็นช่องทางขอความช่วยเหลือ
+4. แผนที่ใช้เซิร์ฟเวอร์ฟรีของ OpenStreetMap ถ้าคนใช้เยอะให้เปลี่ยนไปใช้ผู้ให้บริการแผนที่ของตัวเอง
 
-```text
-[ตั้งเวลา Cron Job รันทุก 5-10 นาที]
-           │
-           ▼
-[1. Apify Search ดึงข้อมูลอัตโนมัติ] ─── (ค้นหาด้วยคำคีย์เวิร์ด: น้ำท่วม, ช่วยด้วย, ขอความช่วยเหลือ)
-           │
-           ▼
-[2. บันทึกลง raw_flood_feeds] ──────── (เก็บ URL + Caption ดิบที่เพิ่งค้นพบ)
-           │
-           ▼ (Trigger หลังบ้านทำงานอัตโนมัติต่อทันที)
-[3. Worker หลังบ้านประมวลผล]
-   ├─ โหลดเสียงเฉพาะแทร็ก (yt-dlp)
-   ├─ ถอดข้อความเสียงภาษาไทย (Whisper STT)
-   ├─ วิเคราะห์พิกัด ตำบล/อำเภอ/จังหวัด และระดับความรุนแรง (LLM + DOPA)
-   └─ กรองและตัดเคสซ้ำ (Deduplication)
-           │
-           ▼
-[4. บันทึกลง verified_distress_cases]
-           │
-           ├────────────────────────────────────────┐
-           ▼                                        ▼
-[5. Telegram Bot / LINE Bot Dispatcher]   [6. Web Dashboard / แผนที่กู้ภัย]
-   • ยิง Flex Message / การ์ดฉุกเฉิน        • อัปเดตตำแหน่งบนแผนที่เรียลไทม์
-   • แจ้งเตือนเข้ากลุ่มกู้ภัยประจำพื้นที่    • ทีมกู้ภัยค้นหาเคสตามพื้นที่
+> [!WARNING]
+> CarePin ไม่ใช่ระบบแจ้งเตือนทางการและไม่แทนการโทร ถ้ามีอันตรายให้โทร 1784, 1669, 199 หรือ 191 ก่อนเสมอ
 
-```
-	
-> [!NOTE]
-> **สรุปสิ่งที่ต้องตั้งค่าล่วงหน้า (ครั้งเดียวจบ):**
-> - **คีย์เวิร์ดเฝ้าระวัง:** กำหนดคำที่เกี่ยวกับภัยพิบัติไว้ในระบบ
-> - **API Token:** ใส่ `APIFY_TOKEN` ในไฟล์ `.env`
-> - **ตั้งเวลาทำงาน:** ตั้ง Cron Job ให้สคริปต์ค้นหารันทุกๆ 5–10 นาที ระบบจะกวาดหาเคสใหม่ ถอดเสียง วิเคราะห์พิกัด และแจ้งเตือนกู้ภัยให้อัตโนมัติโดยไม่ต้องมีคนเฝ้าครับ
+## ข้อมูลมาจากไหน
 
-```
+ดึงใหม่ทุก 10 นาที แหล่งไหนล่ม แอพจะบอกผู้ใช้ตรงๆ และตัดค่าจากสถานีที่เสียหรือเก่าเกิน 6 ชั่วโมงทิ้ง
 
+- น้ำในแม่น้ำและฝน: [คลังข้อมูลน้ำแห่งชาติ](https://www.thaiwater.net)
+- อุบัติเหตุและถนน: [Longdo Traffic / iTIC](https://traffic.longdo.com)
+- จุดความร้อนจากดาวเทียม: [NASA FIRMS](https://firms.modaps.eosdis.nasa.gov)
+- พยากรณ์คลื่น ฝน และน้ำทะเลหนุน (ฝนกับน้ำทะเลหนุนอัปเดตทุก 3 ชั่วโมง): [Open-Meteo](https://open-meteo.com) (ฟรีสำหรับงานไม่แสวงกำไร)
+- ฝุ่น PM2.5: [GISTDA เช็คฝุ่น](https://pm25.gistda.or.th)
+- แผ่นดินไหว: [USGS](https://earthquake.usgs.gov)
 
-### Database Schema
+## แต้มและคูปอง
 
-```text
-+------------------------------------+           +--------------------------------------------+
-|          raw_social_feeds          |           |          verified_distress_cases           |
-+------------------------------------+           +--------------------------------------------+
-| id                  UUID (PK)      |           | id                   UUID (PK)             |
-| created_at          TIMESTAMPTZ    |           | created_at           TIMESTAMPTZ           |
-| source_platform     TEXT           |──(ประมวล)─>| source_platform      TEXT (FB/TT/YT/IG/X)  |
-|                     (FB/IG/TT/YT/X)|   ผลด้วย   | source_url           TEXT (UNIQUE)         |
-| source_url          TEXT (UNIQUE)  |    AI     | is_distress          BOOLEAN (เคสจริง)     |
-| title               TEXT           |           | urgency_level        TEXT (CRITICAL/HIGH)  |
-| caption             TEXT           |           | water_level          TEXT (เช่น 'ระดับอก') |
-| is_live             BOOLEAN        |           | water_level_code     TEXT (LEVEL_1-5)      |
-| status              TEXT           |           | province             TEXT (เช่น 'ปราจีนบุรี')|
-|                     (PENDING/DONE) |           | district             TEXT (เช่น 'กบินทร์บุรี')|
-+------------------------------------+           | subdistrict          TEXT (เช่น 'กบินทร์')   |
-                                                 | village_or_community TEXT (หมู่ที่/ชุมชน)  |
-                                                 | landmark_detail      TEXT (จุดสังเกต/ซอย)  |
-                                                 | needs                TEXT[] (ยา/นมเด็ก/เรือ)|
-                                                 | headcount            TEXT (จำนวนคน/ติดเตียง)|
-                                                 | contact_info         TEXT (เบอร์โทร/ชื่อ)   |
-                                                 | summary              TEXT (สรุปเหตุการณ์)  |
-                                                 | case_status          TEXT (OPEN/RESOLVED)  |
-                                                 | assigned_team        TEXT (ทีมที่รับงาน)   |
+- แจ้งเหตุที่ทีมยืนยันว่าจริงได้ 10 แต้ม ช่วยยืนยันได้ 2 แต้ม แจ้งเท็จไม่ได้แต้ม
+- ผู้ดูแลเพิ่มคูปองได้ที่หน้าทีม โดยใช้โค้ดจริงที่ได้จากร้านหรือหน่วยงาน หนึ่งโค้ดใช้ได้คนเดียว
+- หน้าแต้มรวมลิงก์สิทธิที่หลายคนมีอยู่แล้วแต่ไม่ได้ใช้ แก้รายการได้ที่ `src/web/static/perks.json`
 
-```
+## ความเป็นส่วนตัว
 
-### แผนภาพลำดับงานของกู้ภัยหน้างาน (Rescue Dispatch Sequence)
+- ไม่ต้องสมัคร บ้านที่ปักไว้เก็บในเครื่องของผู้ใช้ ถ้าเปิดแจ้งเตือนจะเก็บบนเซิร์ฟเวอร์ด้วย และลบทันทีเมื่อปิด
+- เบอร์ จำนวนคน และรายละเอียดของผู้ขอความช่วยเหลือเห็นเฉพาะทีม คนทั่วไปเห็นตำแหน่งโดยประมาณราว 1 กม.
+- ข้อความประมวลผลในเครื่องเซิร์ฟเวอร์เป็นค่าเริ่มต้น ถ้าตั้ง `ALLOW_CLOUD_AI=true` พร้อมใส่ key ข้อความจะถูกส่งไป Gemini หรือ OpenAI โดยปิดเบอร์โทรในข้อความก่อน
+- ปุ่มพูดใช้ระบบแปลงเสียงของเบราว์เซอร์ ซึ่งบางตัวส่งเสียงไปที่ผู้ผลิตเบราว์เซอร์
 
-```text
-เจ้าหน้าที่กู้ภัย / อาสาสมัครหน้างาน            ระบบ FloodVoice / Telegram,Line Bot  & Google Sheet
-             │                                                  │
-             │──── 1. พิมพ์ค้นหาพื้นที่: /find กบินทร์ ─────────>│
-             │                                                  │ ฐานข้อมูลทำการ Query:
-             │                                                  │ • province = 'ปราจีนบุรี'
-             │                                                  │ • district = 'กบินทร์บุรี'
-             │                                                  │ • case_status = 'OPEN'
-             │                                                  │ • เรียงตาม water_level_code ด่วนสุด
-             │                                                  │
-             │<─── 2. ส่งลิสต์เคสวิกฤต 5 รายการแรก ─────────────│
-             │     ┌──────────────────────────────────────┐     │
-             │     │ 🚨 [CRITICAL] น้ำระดับอก/คอ          │     │
-             │     │ 📍 ต.กบินทร์ ม.3 ซอยข้างวัดท่าลาน    │     │
-             │     │ 👥 มีคนแก่ติดเตียง 1, เด็ก 1 (รวม 4) │     │
-             │     │ 📦 ต้องการ: เรือท้องแบน, ยาเบาหวาน   │     │
-             │     │ 📞 โทร: 081-xxx-xxxx                 │     │
-             │     │ 🔗 ลิงก์คลิป: [ดูวิดีโอยืนยัน]       │     │
-             │     │ [ ปุ่ม: 🔴 รับเคสนี้ (#104) ]        │     │
-             │     └──────────────────────────────────────┘     │
-             │                                                  │
-             │──── 3. กู้ภัยกดปุ่ม [รับเคสนี้ (#104)] ─────────>│
-             │                                                  │ • เปลี่ยน case_status -> 'IN_PROGRESS'
-             │                                                  │ • บันทึก assigned_team = 'ทีมกู้ภัยสว่างฯ'
-             │                                                  │ • อัปเดตสีแถวใน Google Sheet ทันที
-             │                                                  │
-             │<─── 4. แจ้งยืนยัน: "รับเคสแล้ว กำลังนำเรือเข้า" ──│
-             │                                                  │
-             │                                                  │─── 5. บรอดแคสต์แจ้งศูนย์สั่งการ ──┐
-             │                                                  │    "ทีมสว่างฯ รับเคส #104 แล้ว"   │
-             │                                                  │    (ป้องกันทีมอื่นเข้าซ้ำซ้อน)   ▼
-```
----
+## ตัวสแกนโซเชียล (สำหรับทีมที่ต้องการเพิ่ม)
 
-คู่มือตั้งค่า API Keys (ต้องเปลี่ยนตรงไหนบ้าง?)
+อ่านข่าวจากสำนักข่าว 7 แห่งได้เลยโดยไม่ต้องมี key ถ้าใส่ key เพิ่มจะค้น YouTube, Facebook, Instagram, TikTok และ X ด้วย แล้วส่งเคสเข้าหน้าทีม
+ข่าวและข้อความที่ยังไม่มีคนยืนยันจะไม่ส่งเข้า Google Sheets, Telegram หรือ LINE เอง
 
-คัดลอกไฟล์ `.env.example` ไปเป็น `.env` ก่อนเริ่มใช้งาน:
 ```bash
 cp .env.example .env
+docker compose --profile scan up -d --build
 ```
+
+หรือใช้ Python (ต้องมี `ffmpeg`): `pip install -r requirements.txt` แล้ว `python main.py --scan`
+
+ค้นครั้งเดียวไม่บันทึก: `python main.py --search "น้ำท่วม หาดใหญ่"`
+
+คำสั่งทดสอบ: `python main.py --test-text "รถชนกันสองคัน มีคนเจ็บ โคราช"` และ `python main.py --test-url <ลิงก์คลิป>`
+จังหวัดและคำค้นแก้ได้ที่ `keywords.json`
 
 | ตัวแปรในไฟล์ `.env` | หน้าที่การทำงาน | แหล่งที่มา / วิธีขอรับ |
 | :--- | :--- | :--- |
@@ -224,133 +115,30 @@ cp .env.example .env
 | **`GOOGLE_SERVICE_ACCOUNT_FILE`**<br>`(เมื่อใช้ Google Sheets)` | ไฟล์ Key สิทธิ์การเข้าถึง (`service_account.json`) | สร้าง Service Account ใน Google Cloud Console แล้วแชร์ Sheet ให้บอท |
 | **`TELEGRAM_BOT_TOKEN`**<br>`(ทางเลือกแจ้งเตือน)` | โทเคนบอทสำหรับยิงแจ้งเตือนเคสฉุกเฉิน | คุยกับ [@BotFather](https://t.me/BotFather) ใน Telegram พิมพ์ `/newbot` |
 | **`TELEGRAM_CHAT_ID`**<br>`(ทางเลือกแจ้งเตือน)` | ID ห้องแชตหรือกลุ่มกู้ภัยที่ต้องการรับแจ้งเตือน | ดึงบอทเข้ากลุ่ม แล้วเช็ก ID ผ่านคำสั่งบอท |
-| `LINE_CHANNEL_ACCESS_TOKEN` | ทางเลือก | Access Token จาก LINE Developers Console (ยิง Flex Message) |
-| `LINE_NOTIFY_TOKEN` | ทางเลือก | Token สำหรับยิงข้อความด่วนเข้ากลุ่ม LINE กู้ภัย (สมัครง่ายและฟรี) |
-| **`YOUTUBE_API_KEY`**<br>`(ทางเลือก)` | ค้นหา Live Stream และคลิปน้ำท่วมบน YouTube | เปิดใช้ YouTube Data API v3 ฟรี *(หากไม่ใส่ ระบบจะค้นหาผ่าน yt-dlp ให้อัตโนมัติ)* |
+| `LINE_CHANNEL_ACCESS_TOKEN` และ `LINE_TO_ID` | แจ้งเตือนเข้ากลุ่ม LINE | LINE Developers Console (Messaging API) |
+| **`YOUTUBE_API_KEY`**<br>`(ทางเลือก)` | ค้นหา Live Stream และคลิปน้ำท่วมบน YouTube | เปิดใช้ YouTube Data API v3 ฟรี *(ถ้าไม่ใส่ ตัวสแกนจะข้าม YouTube)* |
 | **`APIFY_TOKEN`**<br>`(สำหรับ FB, IG, TikTok, X)` | ดึงโพสต์และฟีดจาก Social Media 4 แพลตฟอร์ม | รับโทเคนฟรีได้จาก [Apify.com](https://apify.com/) *(มีฟรีเครดิต $5 ทุกเดือน)* |
 
+## อัปเกรดจาก 1.x
 
-> [!NOTE]
-> **เริ่มใช้งานได้ฟรี 100% ทันที:** เพียงคุณกรอก **`GEMINI_API_KEY`** เพียงตัวเดียว ระบบก็สามารถทำงานได้เต็มรูปแบบทั้งการสแกนและส่งออกผลลัพธ์เป็น Obsidian Markdown ในเครื่อง!  
-> เนื่องจากปัจจุบัน Official API บางอย่างจำกัดการเข้าถึงอย่างมากในการทำ Social Listening เช่น TikTok Research API หรือ Meta Graph API (และ CrowdTangle ปิดตัวแล้ว) ทางโปรเจกต์จึงเลือกต่อผ่าน **Apify** มาทดแทนเพื่อให้ใช้งานได้จริงโดยไม่ต้องจ่ายรายปีราคาแพง
+- ฐานข้อมูลเดิมใช้ต่อได้ ระบบเพิ่มคอลัมน์ให้เอง
+- `docker compose up` เปิดเว็บแทนตัวสแกน ถ้าต้องการตัวสแกนให้ใส่ `--profile scan`
+- ใช้ Gemini หรือ OpenAI ต่อ ต้องเพิ่ม `ALLOW_CLOUD_AI=true` เพราะตอนนี้ปิดเป็นค่าเริ่มต้น
+- LINE Notify ปิดบริการแล้ว เปลี่ยนจาก `LINE_NOTIFY_TOKEN` เป็น `LINE_CHANNEL_ACCESS_TOKEN` กับ `LINE_TO_ID`
 
----
+## พัฒนาต่อ
 
-## 🎙️ ตัวเลือกระบบถอดเสียงภาษาไทย (OpenAI Whisper vs Mac Whisper)
+`pip install -r requirements.txt` แล้ว `pytest` ชนิดภัยทั้งหมดอยู่ที่ `src/hazards.py` แหล่งข้อมูลอยู่ที่ `src/web/feeds.py`
 
-ระบบรองรับระบบถอดเสียงภาษาไทย 2 รูปแบบตามความสะดวกของเครื่องคุณ:
+## English
 
-1. **Mac Whisper (Local Offline ในเครื่อง Mac/PC):**
-   * **จุดเด่น:** **ฟรี 100% ตลอดชีพ** ไม่เสียค่า API สักบาท และทำงานแบบออฟไลน์ไม่ต้องต่อเน็ต ใช้พลังประมวลผลของ CPU / Apple Silicon (M1/M2/M3/M4) ได้เต็มที่
-   * **วิธีเปิดใช้งาน:** 
-     1. ติดตั้งไลบรารี: `pip install faster-whisper`
-     2. ใน `.env` ตั้งค่า:
-        ```env
-        WHISPER_MODE=local
-        LOCAL_WHISPER_MODEL=base
-        ```
-2. **OpenAI Whisper API (`whisper-1`):**
-   * **จุดเด่น:** ไม่กินสเปกเครื่อง เหมาะสำหรับเครื่องเซิร์ฟเวอร์ขนาดเล็ก หรือรันบน Docker
-   * **วิธีเปิดใช้งาน:** ใส่ `OPENAI_API_KEY` ใน `.env` และตั้ง `WHISPER_MODE=api`
+CarePin (formerly FloodVoice) is a Thai web app showing nearby floods, high waves, fires, crashes and other hazards from open data and public reports. It needs no API key: run `docker compose up -d --build` and open http://localhost:8000. Pin several homes and get push or email alerts when something dangerous happens near any of them. It includes a rescue-team case board, offline reporting and a coupon reward system. An optional scanner finds distress posts on social media.
 
+## ผู้พัฒนา
 
----
+Sufarwee Dunyamat (SufarweeDeDev) — Full Stack Developer, SEO Expert, SEM Specialist, DevOps — https://github.com/sufarwee — sufarwee@gmail.com
 
-วิธีการติดตั้งและเริ่มใช้งาน
-
-วิธีที่ 1: รันบนเครื่องคอมพิวเตอร์ด้วย Python
-
-1. **ดาวน์โหลดโปรเจกต์:**
-   ```bash
-   git clone https://github.com/sufarwee/FloodVoice-Thai.git
-   cd FloodVoice-Thai
-   ```
-
-2. **ติดตั้งไลบรารี:**
-   *(เครื่องของคุณต้องมี `ffmpeg` สำหรับประมวลผลเสียง เช่น บน Mac รัน `brew install ffmpeg` หรือบน Ubuntu รัน `sudo apt install ffmpeg`)*
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-3. **แก้ไขไฟล์ `.env`:**
-   เปิดไฟล์ `.env` แล้วใส่ `GEMINI_API_KEY` ของคุณ
-
-4. **คำสั่งสั่งรัน:**
-   ```bash
-   # 1. ทดสอบการจำแนกข้อความ
-   python3 main.py --test-text "ช่วยด้วยครับ ตอนนี้น้ำท่วมถึงอก ม.3 ต.กบินทร์ อ.กบินทร์บุรี ปราจีนบุรี ติดอยู่ 4 คน ต้องการเรือและอาหารด่วน"
-
-   # 2. ทดสอบดึงเสียงและประมวลผลจากลิงก์วิดีโอ/Live โดยตรง
-   python3 main.py --test-url https://www.youtube.com/watch?v=xxxx
-
-   # 3. เริ่มระบบสแกน Social Media อัตโนมัติ (วนลูปทุก 15 นาที)
-   python3 main.py --scan
-   ```
-
----
-
-วิธีที่ 2: รันผ่าน Docker (คลิกเดียว ไม่ต้องลงโปรแกรมเพิ่ม)
-
-เหมาะสำหรับเปิดทิ้งไว้บน Server ตลอด 24 ชั่วโมง:
-```bash
-cp .env.example .env
-# กรอก GEMINI_API_KEY ในไฟล์ .env
-docker compose up -d --build
-```
-ระบบจะเปิดบริการเฝ้าระวังอัตโนมัติ โดยไฟล์ผลลัพธ์การ์ด Markdown จะถูกบันทึกไว้ที่โฟลเดอร์ `./obsidian_vault` บนเครื่องของคุณ
-
----
-
-การปรับแต่งคำค้นหาและจังหวัด (`keywords.json`)
-
-คุณสามารถระบุจังหวัดที่ต้องการเฝ้าระวังหรือคำค้นเฉพาะถิ่นได้ที่ไฟล์ `keywords.json`:
-
-```json
-{
-  "monitored_provinces": [
-    "ปราจีนบุรี",
-    "เชียงราย",
-    "สุโขทัย",
-    "พระนครศรีอยุธยา"
-  ],
-  "search_keywords": [
-    "น้ำท่วม",
-    "ติดน้ำท่วม",
-    "น้ำเอ่อล้นตลิ่ง",
-    "ขอน้ำดื่มอาหาร",
-    "ต้องการเรือ"
-  ]
-}
-```
-
----
-
- ตัวอย่างผลลัพธ์ใน Google Sheets & Obsidian
-
-| ความเร่งด่วน | ระดับน้ำ | จังหวัด | อำเภอ/เขต | ตำบล/แขวง | สิ่งที่ต้องการด่วน | เบอร์ติดต่อ | ลิงก์ต้นทาง |
-
-| 🔴 CRITICAL | ระดับอก | ปราจีนบุรี | กบินทร์บุรี | กบินทร์ | เรือพาย, นมเด็ก, น้ำดื่ม | 081-xxx-xxxx | [ดูคลิป] |
-
-| 🔴 HIGH | ระดับเอว | เชียงราย | แม่สาย | เวียงพางคำ | ข้าวกล่อง, ยาประจำตัว | 089-xxx-xxxx | [ดู Live สด] |
-
-
-
----
-
-English Summary
-
-**FloodVoice** is an open-source humanitarian tool designed to assist rescue teams and local disaster centers in monitoring and extracting flood distress signals from Thai social media videos, posts, and live streams (Facebook, Instagram, TikTok, and YouTube).
-
-Key Features:
-* **Audio & Frame Sampling:** Extracts audio streams and video keyframes via `yt-dlp` without downloading heavy video files.
-* **Water Level Severity Classification:** Automatic classification from Ankle (`LEVEL_1`), Knee (`LEVEL_2`), Waist (`LEVEL_3`), Chest/Neck (`LEVEL_4`), to Roof/Submerged (`LEVEL_5`).
-* **Specific Relief Needs Extraction:** Identifies critical items (chronic disease medications, infant milk formula, rescue boats, food & water, bedridden patient evacuation).
-* **DOPA Administrative Normalization:** Matches informal addresses to official Thai administrative structures (Province, District, Subdistrict).
-* **Ready-to-Use Outputs:** Real-time sync to Google Sheets, Obsidian Markdown event cards, and Telegram group dispatching.
-
----
-
-สัญญาอนุญาต (License)
+## สัญญาอนุญาต (License)
 
 โปรเจกต์นี้เผยแพร่ภายใต้สัญญาอนุญาต [MIT License](LICENSE) ทุกคนสามารถนำไปใช้งาน แจกจ่าย และพัฒนาต่อยอดเพื่อสาธารณประโยชน์ได้อย่างอิสระ แม้จะเป็นตัวเริ่มต้น ก็หวังว่าจะเป็นประโยชน์นะครับ 
 

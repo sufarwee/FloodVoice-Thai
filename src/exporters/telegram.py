@@ -1,4 +1,5 @@
 from typing import Dict, Any, Optional
+from src.hazards import label
 from config import TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
 
 class TelegramDispatcher:
@@ -30,16 +31,17 @@ class TelegramDispatcher:
         needs_str = ", ".join(case.get("needs", [])) or "ไม่ได้ระบุ"
 
         message = (
-            f"{urgency_tag} ตรวจพบเคสน้ำท่วม\n"
+            f"{urgency_tag} {label(case.get('hazard_type'))}\n"
             f"━━━━━━━━━━━━━━━━━━\n"
-            f"🌊 ระดับน้ำ: {water_level}\n"
+            + (f"🌊 ระดับน้ำ: {water_level}\n" if (case.get("hazard_type") or "flood") == "flood" else "") +
             f"📍 พื้นที่: จ.{province} อ.{district} ต.{subdistrict}\n"
             f"🏠 จุดสังเกต: {loc.get('landmark_detail') or loc.get('village_or_community') or '-'}\n"
             f"📦 ต้องการ: {needs_str}\n"
             f"👥 กลุ่มเสี่ยง: {case.get('headcount') or 'ไม่ระบุ'}\n"
             f"📞 ติดต่อ: {case.get('contact_info') or 'ไม่ระบุ'}\n"
             f"📝 สรุป: {case.get('summary') or '-'}\n"
-            f"🔗 แหล่งที่มา: {case.get('source_url', '')}"
+            + (f"🗺️ แผนที่: https://www.google.com/maps?q={case['lat']},{case['lon']}" if case.get("lat") is not None
+               else f"🔗 แหล่งที่มา: {case.get('source_url', '')}")
         )
 
         url = f"https://api.telegram.org/bot{self.bot_token}/sendMessage"

@@ -1,5 +1,5 @@
 """
-FloodVoice: Open-source disaster response pipeline for detecting Thai flood distress signals.
+CarePin (FloodVoice-Thai): แจ้งและติดตามเหตุภัยรอบตัว น้ำท่วม ไฟไหม้ รถชน คลื่นสูง และอื่นๆ
 """
 
-__version__ = "1.2.0"
+__version__ = "2.0.0"

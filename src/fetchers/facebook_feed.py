@@ -37,6 +37,8 @@ class FacebookFetcher(BaseFetcher):
                         author=item.get("user", {}).get("name"),
                         published_at=item.get("time")
                     ))
+        except ImportError:
+            print("Facebook: ตั้ง APIFY_TOKEN ไว้ แต่ยังไม่ได้ติดตั้ง apify-client จึงข้ามแหล่งนี้ (ติดตั้ง: pip install apify-client)")
         except Exception as e:
             print(f"Facebook fetch error: {e}")
 
