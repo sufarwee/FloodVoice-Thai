@@ -27,7 +27,13 @@ h1,h2,h3{line-height:1.28;text-wrap:balance;font-weight:700}
 
 /* แผนที่ */
 #map{position:fixed;inset:0 0 var(--nav);background:#e8ecef;z-index:0;font:inherit}
-.leaflet-tile-pane{filter:saturate(.5)}
+.street{filter:saturate(.8)}
+.ph{display:inline-block}
+.pin em{position:absolute;top:-8px;right:-10px;min-width:22px;padding:0 5px;border-radius:11px;background:#fff;color:var(--ink);font:700 13px/20px Sarabun;text-align:center;border:1px solid var(--line)}
+.pin.few{border-width:2px;font:700 13px/1 Sarabun;box-shadow:none}
+.basemap{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;background:#fff;border-radius:8px;font:600 16px Sarabun;box-shadow:0 2px 7px rgb(0 0 0/.2)}
+.leaflet-touch .leaflet-control-zoom,.leaflet-control-zoom{border:0;border-radius:8px;overflow:hidden;box-shadow:0 2px 7px rgb(0 0 0/.2)}
+.leaflet-touch .leaflet-control-zoom a,.leaflet-control-zoom a{width:44px;height:44px;font:700 24px/44px Sarabun;color:var(--ink)}
 .pin{border-radius:50%;display:grid;place-items:center;border:3px solid #fff;box-shadow:0 2px 6px rgb(0 0 0/.35);font-size:17px}
 .pin.help{border-color:var(--red);box-shadow:0 0 0 3px #fff,0 3px 8px 3px rgb(0 0 0/.35)}
 .pin.near-level{border-style:dashed}

@@ -1,6 +1,6 @@
 // Sufarwee Dunyamat (SufarweeDeDev) — Full Stack Developer, SEO Expert, SEM Specialist, DevOps
 // https://github.com/sufarwee — sufarwee@gmail.com
-import { esc, icon, ago, km, distance, store, api, toast, uuid } from "/lib.js";
+import { esc, phrases, icon, ago, km, distance, store, api, toast, uuid } from "/lib.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const panel = $("#panel");
@@ -29,29 +29,67 @@ const here = () => places[at] || null;
 
 // ---------- แผนที่ ----------
 const map = L.map("map", { zoomControl: false, preferCanvas: true }).setView([13.2, 101], 6);
-const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-const ATTR = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
-L.tileLayer(TILES, { maxZoom: 19, attribution: ATTR }).addTo(map);
+const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
+// ภาพดาวเทียมนอกเมืองมีถึงซูม 18 เกินนั้นขยายจากภาพเดิม
+const LAYERS = {
+  street: () => [L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, className: "street", attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' })],
+  sat: () => [L.tileLayer(`${ESRI}World_Imagery/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 19, maxNativeZoom: 18, attribution: "ภาพดาวเทียม © Esri, Maxar, Earthstar Geographics" }),
+    ...["World_Transportation", "World_Boundaries_and_Places"].map(n => L.tileLayer(`${ESRI}Reference/${n}/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 19, maxNativeZoom: 18 }))],
+};
+/** แผนที่พื้นหลัง ปุ่มสลับดาวเทียม และปุ่มซูม ใช้เหมือนกันทั้งแผนที่หลักและแผนที่ปักหมุด */
+function dressMap(m, position) {
+  const base = L.layerGroup().addTo(m), button = L.DomUtil.create("button", "basemap");
+  button.type = "button";
+  const show = () => {
+    const sat = store.get("sat", false);
+    base.clearLayers(); LAYERS[sat ? "sat" : "street"]().forEach(l => base.addLayer(l));
+    button.innerHTML = `${icon("map")}${sat ? "แผนที่ถนน" : "ดาวเทียม"}`;
+  };
+  L.DomEvent.disableClickPropagation(button);
+  button.onclick = () => { store.set("sat", !store.get("sat", false)); show(); };
+  const swap = L.control({ position }); swap.onAdd = () => button;
+  const zoom = L.control.zoom({ position, zoomInTitle: "ซูมเข้า", zoomOutTitle: "ซูมออก" });
+  // Leaflet วางปุ่มมุมล่างจากล่างขึ้นบน
+  (position.startsWith("bottom") ? [zoom, swap] : [swap, zoom]).forEach(c => c.addTo(m));
+  show();
+}
+dressMap(map, "bottomright");
 map.attributionControl.setPrefix(false);
 const layer = L.layerGroup().addTo(map);
 const color = h => getComputedStyle(document.documentElement).getPropertyValue(`--${h}`).trim();
 
+// จุดเล็ก: จุดความร้อนมีหลายร้อยจุดและฝุ่นมีเกือบทุกจังหวัด ต้องไม่บังเหตุสำคัญ
+const isDot = e => e.kind === "sensor" && (e.level === "LOW" || (e.hazard === "air" && filter !== "air"));
+/** ซูมไกล: รวมเหตุชนิดเดียวกันที่อยู่ใกล้กันบนจอเป็นหมุดเดียวพร้อมจำนวน คนแจ้งเหตุเข้ามาไม่ถูกรวม */
+function grouped(events) {
+  const z = map.getZoom(), out = new Map();
+  for (const e of events) {
+    const q = map.project([e.lat, e.lon], z), size = isDot(e) ? 90 : 64;
+    const key = z > 10 || e.kind !== "sensor" ? e.id : `${e.hazard}|${isDot(e)}|${Math.floor(q.x / size)}|${Math.floor(q.y / size)}`;
+    out.set(key, [...(out.get(key) || []), e]);
+  }
+  return [...out.values()];
+}
+
 function drawMap() {
   layer.clearLayers();
-  for (const e of data?.events || []) {
-    if (filter && e.hazard !== filter) continue;
-    // จุดความร้อนมีหลายร้อยจุดและฝุ่นมีเกือบทุกจังหวัด วาดเป็นจุดเล็กเพื่อไม่ให้บังเหตุสำคัญและไม่หน่วงมือถือ
-    const m = e.kind === "sensor" && (e.level === "LOW" || (e.hazard === "air" && filter !== "air"))
-      ? L.circleMarker([e.lat, e.lon], { radius: 5, weight: 1, color: "#fff", fillColor: color(e.hazard), fillOpacity: .9 })
-      : L.marker([e.lat, e.lon], {
-        title: e.title, alt: e.title, zIndexOffset: (3 - RANK[e.level]) * 500,
-        icon: L.divIcon({ className: `pin h-${e.hazard}${e.need_help ? " help" : ""}`, iconSize: [40, 40], html: icon(e.need_help ? "help" : e.hazard) }),
+  for (const g of grouped((data?.events || []).filter(e => !filter || e.hazard === filter))) {
+    const e = g.reduce((a, b) => RANK[b.level] < RANK[a.level] ? b : a), many = g.length > 1, dot = isDot(e);
+    const spot = many ? [g.reduce((n, x) => n + x.lat, 0) / g.length, g.reduce((n, x) => n + x.lon, 0) / g.length] : [e.lat, e.lon];
+    const title = many ? `${config?.hazards[e.hazard]?.label || ""} ${g.length} จุด แตะเพื่อซูมเข้า` : e.title;
+    const m = dot && !many
+      ? L.circleMarker(spot, { radius: 5, weight: 1, color: "#fff", fillColor: color(e.hazard), fillOpacity: .9 })
+      : L.marker(spot, {
+        title, alt: title, zIndexOffset: dot ? -1000 : (3 - RANK[e.level]) * 500,
+        icon: L.divIcon({ className: `pin h-${e.hazard}${dot ? " few" : ""}${e.need_help ? " help" : ""}`, iconSize: dot ? [28, 28] : [40, 40], html: dot ? g.length : icon(e.need_help ? "help" : e.hazard) + (many ? `<em>${g.length}</em>` : "") }),
       });
-    m.on("click", () => openEvent(e.id)).addTo(layer);
+    m.on("click", () => many ? map.fitBounds(L.latLngBounds(g.map(x => [x.lat, x.lon])), { padding: [70, 70], maxZoom: 13 }) : openEvent(e.id)).addTo(layer);
   }
   for (const p of places) L.marker([p.lat, p.lon], { interactive: false, zIndexOffset: 5000, icon: L.divIcon({ className: "me", iconSize: [22, 22] }) })
     .bindTooltip(esc(p.name), { permanent: true, direction: "right", offset: [12, 0], className: "home" }).addTo(layer);
 }
+
+map.on("zoomend", drawMap);
 
 function focusPlace() {
   if (!here()) return;
@@ -95,7 +133,7 @@ const aheadHtml = place => {
 
 function verdict(place) {
   const list = nearby(place), bad = list.filter(e => RANK[e.level] < 2), warn = list.filter(e => e.level === "MEDIUM");
-  if (bad.length) return { calm: false, list, title: `${bad[0].title} ห่าง ${km(bad[0].km)}`, sub: bad.length > 1 ? `และเหตุอันตรายอีก ${bad.length - 1} จุดในระยะ ${radius} กม.` : warn.length ? `มีเรื่องควรระวังอีก ${warn.length} เรื่อง` : "", advice: ADVICE[bad[0].hazard] };
+  if (bad.length) return { calm: false, list, title: bad[0].title, away: `ห่าง ${km(bad[0].km)}`, sub: `ห่าง ${km(bad[0].km)}${bad.length > 1 ? ` มีเหตุอันตรายอีก ${bad.length - 1} จุด` : warn.length ? ` มีเรื่องควรระวังอีก ${warn.length} เรื่อง` : ""}`, advice: ADVICE[bad[0].hazard] };
   if (warn.length) return { calm: false, list, brief: warn.length > 1 ? `${warn[0].title} และอีก ${warn.length - 1} เรื่อง` : warn[0].title, title: `ควรระวัง ${warn.length} เรื่องในระยะ ${radius} กม.`, sub: `ใกล้สุด: ${[...warn].sort((a, b) => a.km - b.km)[0].title}`, advice: ADVICE[warn[0].hazard] };
   return { calm: true, list, title: `ไม่พบเหตุอันตรายในระยะ ${radius} กม.`, sub: "จากเครื่องวัดและคนในพื้นที่ ถ้าเห็นอะไรผิดปกติช่วยแจ้งให้คนอื่นรู้", advice: "" };
 }
@@ -107,7 +145,7 @@ const rowHtml = e => `<li><button class="row" data-open="${esc(e.id)}"><i class=
 // จุดเด่นของแอพ: เห็นทุกบ้านพร้อมกัน เช่น ทำงานกรุงเทพฯ แต่ห่วงบ้านแม่ที่เชียงราย
 const homesHtml = () => places.length < 2 ? "" : `<h2>บ้านที่ฉันเป็นห่วง</h2><ul class="list">${places.map((p, i) => {
   const o = verdict(p), soon = outlook(p)?.say[0];
-  return `<li><button class="row" data-place="${i}" ${i === at ? 'aria-current="true"' : ""}><i class="${o.calm ? "h-other" : o.brief ? "warn" : "h-fire"}">${icon(o.calm ? "ok" : "warning")}</i><span><b>${esc(p.name)}</b><small>${esc(o.brief || o.title)}</small>${soon ? `<small class="soon">${esc(soon)}</small>` : ""}</span><span>${icon("next")}</span></button></li>`;
+  return `<li><button class="row" data-place="${i}" ${i === at ? 'aria-current="true"' : ""}><i class="${o.calm ? "h-other" : o.brief ? "warn" : "h-fire"}">${icon(o.calm ? "ok" : "warning")}</i><span><b>${esc(p.name)}</b><small>${esc(o.brief || [o.title, o.away].filter(Boolean).join(" "))}</small>${soon ? `<small class="soon">${esc(soon)}</small>` : ""}</span><span>${icon("next")}</span></button></li>`;
 }).join("")}</ul>`;
 const alertBar = () => alerts.push || alerts.email_ok ? `<button class="place pad" data-go="notify">${icon("ok")}<span>เปิดเตือนทุกบ้านอยู่</span><u>ตั้งค่า</u></button>`
   : `<div class="pad"><button class="btn dark wide" data-go="notify">${icon("report")}เตือนฉันเมื่อมีเหตุใกล้บ้าน</button></div>`;
@@ -127,15 +165,15 @@ const views = {
     if (selected) return eventHtml();
     if (!here()) return welcome();
     const v = verdict(here());
-    return `<div class="verdict ${v.calm ? "calm" : ""}">${placeBar()}<h1>${esc(v.title)}</h1><p>${esc(v.sub)}</p></div>${freshness()}${homesHtml()}${places.length > 1 ? "<h2>รอบ" + esc(here().name) + "</h2>" : ""}
+    return `<div class="verdict ${v.calm ? "calm" : ""}">${placeBar()}<h1>${esc(v.title)}</h1><p>${phrases(v.sub)}</p></div>${freshness()}${homesHtml()}${places.length > 1 ? "<h2>รอบ" + esc(here().name) + "</h2>" : ""}
       <ul class="list">${v.list.slice(0, 2).map(rowHtml).join("")}</ul>${v.list.length > 2 ? `<div class="pad"><button class="btn wide" data-go="alerts">ดูทั้งหมด ${v.list.length} เรื่อง</button></div>` : ""}`;
   },
   alerts() {
     if (selected) return eventHtml();
     if (!here()) return welcome();
     const v = verdict(here());
-    return `<div class="verdict ${v.calm ? "calm" : ""}">${placeBar()}<h1>${esc(v.title)}</h1><p>${esc(v.sub)}</p></div>
-      ${v.advice ? `<p class="do">${icon("go")}<span>${v.advice}</span></p>` : ""}${freshness()}${homesHtml()}${alertBar()}${places.length > 1 ? `<h2>รอบ${esc(here().name)}</h2>` : ""}
+    return `<div class="verdict ${v.calm ? "calm" : ""}">${placeBar()}<h1>${esc(v.title)}</h1><p>${phrases(v.sub)}</p></div>
+      ${v.advice ? `<p class="do">${icon("go")}<span>${phrases(v.advice)}</span></p>` : ""}${freshness()}${homesHtml()}${alertBar()}${places.length > 1 ? `<h2>รอบ${esc(here().name)}</h2>` : ""}
       <ul class="list">${v.list.map(rowHtml).join("")}</ul>${aheadHtml(here())}
       <div class="pad"><button class="btn wide" data-go="places">${icon("home")}เพิ่มบ้านหรือที่ที่คุณเป็นห่วง</button></div>
       <p class="note">ข้อมูลจากคลังข้อมูลน้ำแห่งชาติ Longdo Traffic/iTIC NASA FIRMS GISTDA Open-Meteo USGS และคนในพื้นที่ ไม่ใช่ประกาศทางการ ให้ฟังเจ้าหน้าที่ในพื้นที่เป็นหลัก</p>`;
@@ -230,7 +268,7 @@ function eventHtml() {
     ${e.kind === "report" && !e.verified && !e.still ? `<p>ยังไม่มีใครยืนยัน ฟังไว้ก่อนอย่าเพิ่งแชร์ต่อ</p>` : ""}</div>
     ${e.kind === "report" ? `<div class="pad" style="padding-top:0"><b>${voted ? "ขอบคุณที่ช่วยยืนยัน" : e.need_help ? "คุณอยู่แถวนั้นและยังเห็นเหตุอยู่ไหม" : "คุณอยู่แถวนั้นไหม ตอนนี้เป็นยังไง"}</b><div class="two" style="margin-top:8px"><button class="btn" data-vote="still" aria-pressed="${voted === "still"}">ยังมีอยู่ (${e.still})</button><button class="btn" data-vote="gone" aria-pressed="${voted === "gone"}">จบแล้ว (${e.gone})</button></div></div>` : ""}
     <div class="pad two" style="padding-top:0"><button class="btn dark" data-share>${icon("share")}ส่งต่อ</button><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${e.lat},${e.lon}">${icon("map")}เปิดแผนที่</a></div>
-    ${ADVICE[e.hazard] ? `<p class="do">${icon("go")}<span>${ADVICE[e.hazard]}</span></p>` : ""}`;
+    ${ADVICE[e.hazard] ? `<p class="do">${icon("go")}<span>${phrases(ADVICE[e.hazard])}</span></p>` : ""}`;
 }
 
 function doneHtml() {
@@ -257,16 +295,26 @@ function render(keepScroll = false) {
   pickMap?.remove(); pickMap = null;
   panel.innerHTML = views[v]();
   panel.scrollTop = keepScroll ? top : 0;
+  fitHeadline();
   if ($("#pick")) setupPick(v);
   if (v === "points" && me && !me.error) showPerks();
   document.documentElement.style.setProperty("--sheet", `${v === "map" ? panel.offsetHeight : 0}px`);
   if (v === "map" || innerWidth >= 900) map.invalidateSize();
 }
 
+// หัวข้อเหตุอยู่บรรทัดเดียว: ย่อตัวอักษรให้พอดี ต่ำสุด 20px ถ้ายังไม่พอค่อยขึ้นบรรทัดใหม่ตามวลี
+function fitHeadline() {
+  const h = $(".verdict h1"); if (!h) return;
+  h.style.cssText = "white-space:nowrap";
+  const max = parseFloat(getComputedStyle(h).fontSize), size = Math.min(max, Math.floor(max * h.clientWidth / h.scrollWidth));
+  h.style.fontSize = `${Math.max(20, size)}px`;
+  if (size < 20) { h.style.whiteSpace = ""; h.innerHTML = phrases(h.textContent); }
+}
+
 function setupPick(v) {
   const p = (v === "report" && draft.lat ? draft : here()) || { lat: 13.75, lon: 100.5 };
-  pickMap = L.map("pick", { zoomControl: true, attributionControl: true }).setView([p.lat, p.lon], v === "report" ? 16 : 13);
-  L.tileLayer(TILES, { maxZoom: 19, attribution: ATTR }).addTo(pickMap);
+  pickMap = L.map("pick", { zoomControl: false, attributionControl: true }).setView([p.lat, p.lon], v === "report" ? 16 : 13);
+  dressMap(pickMap, "topright");
   pickMap.attributionControl.setPrefix(false);
   if (v === "report") pickMap.on("moveend", () => { const c = pickMap.getCenter(); draft.lat = c.lat; draft.lon = c.lng; draft.placed = true; $("#pinnote")?.remove(); });
   if (v === "report" && !draft.placed && !draft.guessed) autoLocate();
@@ -497,6 +545,8 @@ document.addEventListener("change", ev => {
 addEventListener("hashchange", () => render());
 addEventListener("online", refresh);
 matchMedia("(min-width:900px)").addEventListener("change", () => render());
+addEventListener("resize", fitHeadline);
+document.fonts.ready.then(fitHeadline);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 
 try { config = await api("/api/config"); store.set("config", config); } catch { config = store.get("config", null); }

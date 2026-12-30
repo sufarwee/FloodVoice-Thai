@@ -1,5 +1,7 @@
 // Sufarwee Dunyamat (SufarweeDeDev) — https://github.com/sufarwee — sufarwee@gmail.com
 export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+/** ตัดบรรทัดตามวลีที่คั่นด้วยเว้นวรรค ภาษาไทยจะได้ไม่ขาดกลางวลี */
+export const phrases = s => esc(s).split(" ").map(p => `<span class="ph">${p}</span>`).join(" ");
 export const icon = n => `<svg class="i" aria-hidden="true"><use href="/icons.svg#${n === "warning" ? "other" : n}"/></svg>`;
 export const km = n => `${n < 10 ? n.toFixed(1) : Math.round(n)} กม.`;
 

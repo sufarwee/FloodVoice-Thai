@@ -1,6 +1,6 @@
 // Sufarwee Dunyamat (SufarweeDeDev) — https://github.com/sufarwee — sufarwee@gmail.com
 // เปิดแอพและเบอร์ฉุกเฉินได้ตอนไม่มีเน็ต: ใช้เน็ตก่อนเสมอ ถ้าไม่ได้ค่อยใช้ของที่เก็บไว้
-const CACHE = "carepin-2";
+const CACHE = "carepin-3";
 const SHELL = ["/", "/app.css", "/app.js", "/lib.js", "/icons.svg", "/icon.svg", "/icon-192.png", "/perks.json", "/manifest.webmanifest", "/vendor/leaflet.js", "/vendor/leaflet.css",
   ...["thai", "latin"].flatMap(s => [400, 600, 700].map(w => `/fonts/sarabun-${s}-${w}-normal.woff2`))];
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); });

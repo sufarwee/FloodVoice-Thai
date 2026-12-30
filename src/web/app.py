@@ -357,7 +357,7 @@ async def headers(request: Request, call_next):
     res.headers["X-Frame-Options"] = "DENY"
     res.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     res.headers["Content-Security-Policy"] = (
-        "default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; style-src 'self' 'unsafe-inline'; "
+        "default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org https://server.arcgisonline.com; style-src 'self' 'unsafe-inline'; "
         "script-src 'self'; frame-ancestors 'none'; base-uri 'none'")
     if request.url.path.startswith("/api/"):
         res.headers["Cache-Control"] = "no-store"
