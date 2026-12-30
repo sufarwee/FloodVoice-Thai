@@ -24,7 +24,7 @@ const NUMBERS = [["1784", "ภัยพิบัติ ปภ."], ["1669", "ค�
   ["1193", "ตำรวจทางหลวง"], ["1586", "กรมทางหลวง"], ["1146", "ทางหลวงชนบท"], ["1129", "ไฟฟ้าต่างจังหวัด"], ["1130", "ไฟฟ้ากรุงเทพฯ นนทบุรี สมุทรปราการ"]];
 
 let config = null, data = null, offline = false, filter = "", draft = null, selected = null, pickMap = null, me = null, places = store.get("places", []), at = store.get("at", 0);
-let radius = store.get("radius", 10);
+let radius = store.get("radius", 10), water = store.get("water", { gauges: [], dams: [] }), hospitals = [];
 const here = () => places[at] || null;
 
 // ---------- แผนที่ ----------
@@ -59,6 +59,24 @@ const layer = L.layerGroup().addTo(map);
 const color = h => getComputedStyle(document.documentElement).getPropertyValue(`--${h}`).trim();
 
 // จุดเล็ก: จุดความร้อนมีหลายร้อยจุดและฝุ่นมีเกือบทุกจังหวัด ต้องไม่บังเหตุสำคัญ
+/** ชั้นข้อมูลเสริมบนแผนที่ แสดงแทนเหตุเมื่อเลือกจากแถบด้านบน */
+const EXTRA = { "@water": ["wave", "ระดับน้ำและเขื่อน"], "@hospital": ["hospital", "โรงพยาบาล"] };
+const trend = g => g.rise == null ? "" : g.rise >= 5 ? ` น้ำขึ้น ${g.rise} ซม. ใน 3 ชม.` : g.rise <= -5 ? ` น้ำลง ${-g.rise} ซม. ใน 3 ชม.` : " น้ำทรงตัว";
+const bank = g => `${g.over ? "สูงกว่า" : "ต่ำกว่า"}ตลิ่ง ${Math.abs(g.gap).toFixed(1)} ม.`;
+const route = (lat, lon) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`;
+// บนมือถือ แผ่นข้อมูลบังครึ่งล่างของแผนที่ กล่องข้อความต้องเลื่อนพ้น
+const clear = () => ({ autoPanPaddingTopLeft: [10, 110], autoPanPaddingBottomRight: [10, innerWidth < 900 ? panel.offsetHeight + 10 : 10] });
+const popup = (title, ...lines) => `<b>${esc(title)}</b>${lines.filter(Boolean).map(l => `<br>${esc(l)}`).join("")}`;
+function drawExtra() {
+  if (filter === "@water") {
+    for (const g of water.gauges) L.circleMarker([g.lat, g.lon], { radius: g.over || g.near ? 10 : 7, weight: 2, color: "#fff", fillColor: g.over ? "#c5001a" : g.near ? "#ffc400" : g.rise >= 10 ? "#7a3fc2" : "#1668e3", fillOpacity: 1 })
+      .bindPopup(popup(g.name, bank(g) + trend(g), g.area, `วัดเมื่อ ${ago(g.at)}`), clear()).addTo(layer);
+    for (const d of water.dams) L.marker([d.lat, d.lon], { title: `เขื่อน${d.name}`, icon: L.divIcon({ className: `dam${d.pct >= 100 ? " full" : ""}`, iconSize: null, html: `${d.pct}%` }) })
+      .bindPopup(popup(`เขื่อน${d.name}`, `มีน้ำ ${d.pct}% ของความจุ${d.pct >= 100 ? " เต็มแล้ว" : ""}`, d.inflow != null && `น้ำเข้า ${d.inflow} ล้าน ลบ.ม. ต่อวัน`, d.released != null && `ระบายออก ${d.released} ล้าน ลบ.ม. ต่อวัน`, `ข้อมูลวันที่ ${date(new Date(d.at * 1000 + 7 * 3600e3).toISOString().slice(0, 10))}`), clear()).addTo(layer);
+  } else for (const [name, lat, lon] of hospitals) L.circleMarker([lat, lon], { radius: 7, weight: 2, color: "#fff", fillColor: "#c5001a", fillOpacity: 1 })
+    .bindPopup(`${popup(name)}<br><a target="_blank" rel="noopener" href="${route(lat, lon)}">นำทาง</a>`, clear()).addTo(layer);
+}
+
 const isDot = e => e.kind === "sensor" && (e.level === "LOW" || (e.hazard === "air" && filter !== "air"));
 /** ซูมไกล: รวมเหตุชนิดเดียวกันที่อยู่ใกล้กันบนจอเป็นหมุดเดียวพร้อมจำนวน คนแจ้งเหตุเข้ามาไม่ถูกรวม */
 function grouped(events) {
@@ -73,7 +91,8 @@ function grouped(events) {
 
 function drawMap() {
   layer.clearLayers();
-  for (const g of grouped((data?.events || []).filter(e => !filter || e.hazard === filter))) {
+  if (EXTRA[filter]) drawExtra();
+  else for (const g of grouped((data?.events || []).filter(e => !filter || e.hazard === filter))) {
     const e = g.reduce((a, b) => RANK[b.level] < RANK[a.level] ? b : a), many = g.length > 1, dot = isDot(e);
     const spot = many ? [g.reduce((n, x) => n + x.lat, 0) / g.length, g.reduce((n, x) => n + x.lon, 0) / g.length] : [e.lat, e.lon];
     const title = many ? `${config?.hazards[e.hazard]?.label || ""} ${g.length} จุด แตะเพื่อซูมเข้า` : e.title;
@@ -89,7 +108,7 @@ function drawMap() {
     .bindTooltip(esc(p.name), { permanent: true, direction: "right", offset: [12, 0], className: "home" }).addTo(layer);
 }
 
-map.on("zoomend", drawMap);
+map.on("zoomend", () => { if (!EXTRA[filter]) drawMap(); });  // ชั้นเสริมไม่รวมหมุด วาดใหม่จะปิดกล่องข้อมูลที่เปิดอยู่
 
 function focusPlace() {
   if (!here()) return;
@@ -99,7 +118,9 @@ function focusPlace() {
 function drawFilters() {
   const kinds = [...new Set((data?.events || []).map(e => e.hazard))].sort((a, b) => Object.keys(config.hazards).indexOf(a) - Object.keys(config.hazards).indexOf(b));
   $("#filters").innerHTML = `<button data-filter="" aria-pressed="${!filter}">ทั้งหมด</button>` +
-    kinds.map(k => `<button data-filter="${k}" aria-pressed="${filter === k}">${icon(k)}${esc(config.hazards[k].label)}</button>`).join("");
+    kinds.map(k => `<button data-filter="${k}" aria-pressed="${filter === k}">${icon(k)}${esc(config.hazards[k].label)}</button>`).join("") +
+    Object.entries(EXTRA).map(([k, [ic, t]]) => `<button data-filter="${k}" aria-pressed="${filter === k}">${icon(ic)}${t}</button>`).join("");
+  $("#legend").hidden = filter !== "@water";
 }
 
 // ---------- เหตุรอบสถานที่ ----------
@@ -147,6 +168,13 @@ const homesHtml = () => places.length < 2 ? "" : `<h2>บ้านที่ฉ�
   const o = verdict(p), soon = outlook(p)?.say[0];
   return `<li><button class="row" data-place="${i}" ${i === at ? 'aria-current="true"' : ""}><i class="${o.calm ? "h-other" : o.brief ? "warn" : "h-fire"}">${icon(o.calm ? "ok" : "warning")}</i><span><b>${esc(p.name)}</b><small>${esc(o.brief || [o.title, o.away].filter(Boolean).join(" "))}</small>${soon ? `<small class="soon">${esc(soon)}</small>` : ""}</span><span>${icon("next")}</span></button></li>`;
 }).join("")}</ul>`;
+const closest = (list, place, n, max) => list.map(x => ({ x, km: distance(place.lat, place.lon, x.lat ?? x[1], x.lon ?? x[2]) })).filter(o => o.km <= max).sort((a, b) => a.km - b.km).slice(0, n);
+/** น้ำกับโรงพยาบาลใกล้บ้าน รู้ไว้ก่อนเกิดเหตุ */
+function readyHtml(place) {
+  const [w] = closest(water.gauges, place, 1, 30), hs = closest(hospitals, place, 2, 60);
+  return (w ? `<h2>ระดับน้ำใกล้${esc(place.name)}</h2><ul class="list"><li><button class="row" data-spot="${w.x.id}"><i class="${w.x.over ? "h-fire" : w.x.near ? "warn" : "h-flood"}">${icon("wave")}</i><span><b>${esc(w.x.name)}</b><small>${phrases(bank(w.x) + trend(w.x))}</small><small>${esc(w.x.area)} ${ago(w.x.at)}</small></span><span class="km">${km(w.km)}</span></button></li></ul><p class="note">สถานีวัดที่ใกล้ที่สุด อาจเป็นคนละสายน้ำกับที่ผ่านบ้าน</p>` : "") +
+    (hs.length ? `<h2>โรงพยาบาลใกล้${esc(place.name)}</h2><ul class="list">${hs.map(({ x, km: k }) => `<li><a class="row" target="_blank" rel="noopener" href="${route(x[1], x[2])}"><i class="h-other">${icon("hospital")}</i><span><b>${esc(x[0])}</b><small>แตะเพื่อนำทาง</small></span><span class="km">${km(k)}</span></a></li>`).join("")}</ul><p class="note">ระยะเป็นเส้นตรง เจ็บป่วยฉุกเฉินให้โทร 1669 ก่อนเดินทางเอง</p>` : "");
+}
 const alertBar = () => alerts.push || alerts.email_ok ? `<button class="place pad" data-go="notify">${icon("ok")}<span>เปิดเตือนทุกบ้านอยู่</span><u>ตั้งค่า</u></button>`
   : `<div class="pad"><button class="btn dark wide" data-go="notify">${icon("report")}เตือนฉันเมื่อมีเหตุใกล้บ้าน</button></div>`;
 
@@ -165,7 +193,7 @@ const views = {
     if (selected) return eventHtml();
     if (!here()) return welcome();
     const v = verdict(here());
-    return `<div class="verdict ${v.calm ? "calm" : ""}">${placeBar()}<h1>${esc(v.title)}</h1><p>${phrases(v.sub)}</p></div>${freshness()}${homesHtml()}${places.length > 1 ? "<h2>รอบ" + esc(here().name) + "</h2>" : ""}
+    return `<div class="verdict ${v.calm ? "calm" : ""}">${placeBar()}<h1>${esc(v.title)}</h1><p>${phrases(v.sub)}</p></div>${freshness()}${homesHtml()}${places.length > 1 && v.list.length ? "<h2>รอบ" + esc(here().name) + "</h2>" : ""}
       <ul class="list">${v.list.slice(0, 2).map(rowHtml).join("")}</ul>${v.list.length > 2 ? `<div class="pad"><button class="btn wide" data-go="alerts">ดูทั้งหมด ${v.list.length} เรื่อง</button></div>` : ""}`;
   },
   alerts() {
@@ -173,8 +201,8 @@ const views = {
     if (!here()) return welcome();
     const v = verdict(here());
     return `<div class="verdict ${v.calm ? "calm" : ""}">${placeBar()}<h1>${esc(v.title)}</h1><p>${phrases(v.sub)}</p></div>
-      ${v.advice ? `<p class="do">${icon("go")}<span>${phrases(v.advice)}</span></p>` : ""}${freshness()}${homesHtml()}${alertBar()}${places.length > 1 ? `<h2>รอบ${esc(here().name)}</h2>` : ""}
-      <ul class="list">${v.list.map(rowHtml).join("")}</ul>${aheadHtml(here())}
+      ${v.advice ? `<p class="do">${icon("go")}<span>${phrases(v.advice)}</span></p>` : ""}${freshness()}${homesHtml()}${alertBar()}${places.length > 1 && v.list.length ? `<h2>รอบ${esc(here().name)}</h2>` : ""}
+      <ul class="list">${v.list.map(rowHtml).join("")}</ul>${readyHtml(here())}${aheadHtml(here())}
       <div class="pad"><button class="btn wide" data-go="places">${icon("home")}เพิ่มบ้านหรือที่ที่คุณเป็นห่วง</button></div>
       <p class="note">ข้อมูลจากคลังข้อมูลน้ำแห่งชาติ Longdo Traffic/iTIC NASA FIRMS GISTDA Open-Meteo USGS และคนในพื้นที่ ไม่ใช่ประกาศทางการ ให้ฟังเจ้าหน้าที่ในพื้นที่เป็นหลัก</p>`;
   },
@@ -467,11 +495,18 @@ async function share(text, url) {
 const mapLink = (lat, lon) => `https://www.google.com/maps?q=${lat.toFixed(5)},${lon.toFixed(5)}`;
 
 // ---------- ข้อมูล ----------
+let waterAt = 0;
+async function loadExtra() {
+  if (!hospitals.length) try { hospitals = await (await fetch("/hospitals.json")).json(); } catch { /* ไม่มีเน็ต ลองใหม่รอบหน้า */ }
+  if (Date.now() - waterAt > 600000) try { water = await api("/api/water"); waterAt = Date.now(); store.set("water", water); } catch { /* ใช้ค่าเดิม มีเวลาวัดกำกับ */ }
+  water.gauges = water.gauges.filter(g => Date.now() / 1000 - g.at < 6 * 3600);
+}
 async function refresh() {
   try {
     data = await api("/api/events"); offline = false; store.set("last", data);
     flushQueue();
   } catch { data = data || store.get("last", null); offline = true; }
+  await loadExtra();
   drawFilters(); drawMap();
   // อย่าวาดทับตอนคนกำลังกรอกฟอร์ม
   if (["map", "alerts"].includes(view())) render(true);
@@ -481,8 +516,15 @@ document.addEventListener("click", async ev => {
   const b = ev.target.closest("button,a"); if (!b) return;
   const d = b.dataset;
   if ("go" in d) { if (d.go === "report" && draft?.done) draft = null; if (d.go === "points") me = null; go(d.go); }
-  else if ("filter" in d) { filter = d.filter; drawFilters(); drawMap(); }
+  else if ("filter" in d) { filter = d.filter; map.closePopup(); drawFilters(); drawMap(); }
   else if ("open" in d) openEvent(d.open);
+  else if ("spot" in d) {
+    const g = water.gauges.find(x => x.id === +d.spot); filter = "@water"; drawFilters(); drawMap();
+    if (innerWidth < 900) { location.hash = "map"; render(); }
+    map.setView([g.lat, g.lon], 12, { animate: false });
+    if (innerWidth < 900) map.panBy([0, panel.offsetHeight / 2 - 90], { animate: false });
+    L.popup({ autoPan: false }).setLatLng([g.lat, g.lon]).setContent(popup(g.name, bank(g) + trend(g), g.area, `วัดเมื่อ ${ago(g.at)}`)).openOn(map);
+  }
   else if ("close" in d) { selected = null; render(); }
   else if ("locate" in d) locate(d.locate);
   else if ("place" in d) { at = +d.place; store.set("at", at); drawMap(); focusPlace(); go("alerts"); }

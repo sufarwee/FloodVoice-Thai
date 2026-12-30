@@ -43,25 +43,52 @@ def _area(geo: Dict[str, Any]) -> str:
     return " ".join(n for n in names if n)
 
 
-def parse_water(data: Dict[str, Any], now: int) -> List[Event]:
+def parse_gauges(data: Dict[str, Any], now: int) -> List[Dict[str, Any]]:
+    """สถานีวัดน้ำที่เชื่อถือได้ gap คือเมตรที่ต่ำกว่าตลิ่ง ติดลบคือล้น"""
     out = []
     for x in data["waterlevel_data"]["data"]:
         st, pct = x["station"], x.get("storage_percent")
-        if pct is None or st.get("tele_station_lat") is None:
+        # ไม่มี storage_percent คือไม่รู้ความสูงตลิ่ง API จะบอกว่าล้นตลิ่งทั้งที่ไม่จริง
+        if pct is None or x.get("waterlevel_msl") is None or st.get("tele_station_lat") is None:
             continue
         pct, at = float(pct), _ts(x["waterlevel_datetime"])
         gap = float(x.get("diff_wl_bank") or 0)
         over = "ล้นตลิ่ง" in (x.get("diff_wl_bank_text") or "")
         # สถานีเสียมักส่งค่าหลุดโลก เช่น ล้นตลิ่ง 24 เมตร หรือค้างค่าเก่าหลายวัน จึงตัดทิ้ง
-        if pct < 90 or now - at > 6 * 3600 or (over and gap > 5) or (pct > 100 and not over):
+        if now - at > 6 * 3600 or (over and gap > 5) or (pct > 100 and not over):
             continue
-        place = x.get("river_name") or st["tele_station_name"].get("th") or "สถานีวัดน้ำ"
-        out.append(_event(f"water-{st['id']}", "flood", "HIGH" if over else "MEDIUM",
-                          f"{place} {'ล้นตลิ่ง' if over else 'ใกล้ล้นตลิ่ง'}",
-                          f"{'สูงกว่า' if over else 'ต่ำกว่า'}ตลิ่ง {gap:.2f} เมตร ที่ {_area(x['geocode'])}",
-                          float(st["tele_station_lat"]), float(st["tele_station_long"]), at,
-                          "คลังข้อมูลน้ำแห่งชาติ", "https://www.thaiwater.net/water/wl"))
+        out.append({"id": st["id"], "name": x.get("river_name") or st["tele_station_name"].get("th") or "สถานีวัดน้ำ",
+                    "area": _area(x["geocode"]), "lat": round(float(st["tele_station_lat"]), 5), "lon": round(float(st["tele_station_long"]), 5),
+                    "gap": -gap if over else gap, "over": over, "near": pct >= 90, "msl": float(x["waterlevel_msl"]), "at": at})
     return out
+
+
+def parse_water(data: Dict[str, Any], now: int) -> List[Event]:
+    return [_event(f"water-{g['id']}", "flood", "HIGH" if g["over"] else "MEDIUM",
+                   f"{g['name']} {'ล้นตลิ่ง' if g['over'] else 'ใกล้ล้นตลิ่ง'}",
+                   f"{'สูงกว่า' if g['over'] else 'ต่ำกว่า'}ตลิ่ง {abs(g['gap']):.2f} เมตร ที่ {g['area']}",
+                   g["lat"], g["lon"], g["at"], "คลังข้อมูลน้ำแห่งชาติ", "https://www.thaiwater.net/water/wl")
+            for g in parse_gauges(data, now) if g["over"] or g["near"]]
+
+
+def rise_cm(history: List[tuple]) -> Any:
+    """น้ำขึ้นหรือลงกี่ซม. ในช่วงไม่เกิน 3 ชม. จาก [(เวลา, ระดับ)] ถ้าข้อมูลสั้นกว่า 1 ชม. หรือกระโดดผิดปกติคืน None"""
+    (t1, last), recent = history[-1], [h for h in history if history[-1][0] - h[0] <= 3 * 3600]
+    cm = round((last - recent[0][1]) * 100)
+    return cm if t1 - recent[0][0] >= 3600 and abs(cm) <= 200 else None
+
+
+def parse_dams(data: Dict[str, Any], now: int) -> List[Dict[str, Any]]:
+    out = []
+    for x in data["data"]["dam_daily"]:
+        d, at = x["dam"], _ts(x["dam_date"])
+        # แถวของ กฟผ. ส่งเปอร์เซ็นต์เป็น 0 ทั้งที่มีน้ำ เขื่อนเดียวกันมีค่าจริงในแถวของกรมชลฯ
+        if now - at > 3 * 86400 or not x.get("dam_storage_percent") or d.get("dam_lat") is None:
+            continue
+        out.append({"id": d["id"], "name": d["dam_name"]["th"], "lat": d["dam_lat"], "lon": d["dam_long"], "at": at,
+                    "pct": round(float(x["dam_storage_percent"])), "inflow": x.get("dam_inflow"), "released": x.get("dam_released")})
+    # สองหน่วยงานรายงานเขื่อนเดียวกันและคิดเปอร์เซ็นต์ต่างกัน ใช้แถวล่าสุดแถวเดียว
+    return list({d["name"]: d for d in sorted(out, key=lambda d: d["at"])}.values())
 
 
 def parse_rain(data: Dict[str, Any], now: int) -> List[Event]:
@@ -184,19 +211,47 @@ class Feeds:
 
     def __init__(self):
         self.data: Dict[str, Dict[str, Any]] = {n: {"events": [], "ok_at": None, "error": None} for n in SOURCES}
+        self.gauges: List[Dict[str, Any]] = []
+        self.levels: Dict[int, List[tuple]] = {}  # ระดับน้ำย้อนหลังของแต่ละสถานี ใช้บอกว่าน้ำกำลังขึ้นหรือลง
+        self.dams: List[Dict[str, Any]] = []
+        self.dams_at = 0
 
     def _load(self, name: str) -> None:
         fetch, parse = SOURCES[name]
         now = int(time.time())
         try:
-            self.data[name] = {"events": parse(fetch(), now), "ok_at": now, "error": None}
+            raw = fetch()
+            self.data[name] = {"events": parse(raw, now), "ok_at": now, "error": None}
+            if parse is parse_water:
+                self._keep_gauges(parse_gauges(raw, now))
         except Exception as e:
             print(f"[feeds] {name}: {type(e).__name__}: {e}")
             self.data[name] = {**self.data[name], "error": "ดึงข้อมูลไม่ได้"}
 
+    def _keep_gauges(self, gauges: List[Dict[str, Any]]) -> None:
+        for g in gauges:
+            past = [h for h in self.levels.get(g["id"], []) if g["at"] - 4 * 3600 <= h[0] < g["at"]]
+            self.levels[g["id"]] = past + [(g["at"], g["msl"])]
+            g["rise"] = rise_cm(self.levels[g["id"]])
+        self.gauges = gauges
+
+    def _load_dams(self) -> None:
+        now = int(time.time())
+        if now - self.dams_at < 6 * 3600:  # กรมชลฯ อัปเดตวันละครั้ง
+            return
+        try:
+            self.dams, self.dams_at = parse_dams(_get("https://api-v3.thaiwater.net/api/v1/thaiwater30/analyst/dam").json(), now), now
+        except Exception as e:
+            print(f"[feeds] เขื่อน: {type(e).__name__}: {e}")
+
     def refresh(self) -> None:
         with ThreadPoolExecutor(len(SOURCES)) as pool:
             list(pool.map(self._load, SOURCES))
+        self._load_dams()
+
+    def water(self) -> Dict[str, Any]:
+        now = time.time()
+        return {"gauges": [g for g in self.gauges if now - g["at"] < 6 * 3600], "dams": [d for d in self.dams if now - d["at"] < 3 * 86400]}
 
     def start(self, after=lambda: None) -> None:
         def loop():

@@ -177,6 +177,11 @@ def get_events():
             "outlook": outlook.provinces()}
 
 
+@app.get("/api/water")
+def get_water():
+    return feeds.water()
+
+
 @app.post("/api/parse")
 def parse_text(body: ParseIn, request: Request, me: str = Depends(device)):
     limit(f"parse:{me}", 20)

@@ -236,7 +236,7 @@ def test_feeds_drop_broken_stations_and_expired_events():
     geo = {"province_name": {"th": "แพร่"}}
     def st(i, pct, gap, text, at="2026-12-30 12:00"):
         return {"station": {"id": i, "tele_station_lat": 18, "tele_station_long": 100, "tele_station_name": {"th": "ก"}},
-                "storage_percent": pct, "diff_wl_bank": gap, "diff_wl_bank_text": text, "waterlevel_datetime": at, "geocode": geo}
+                "storage_percent": pct, "waterlevel_msl": "1.5", "diff_wl_bank": gap, "diff_wl_bank_text": text, "waterlevel_datetime": at, "geocode": geo}
     data = {"waterlevel_data": {"data": [
         st(1, "714", "24.01", "ล้นตลิ่ง (ม.)"), st(2, "107", "0.20", "ล้นตลิ่ง (ม.)"), st(3, "95", "0.4", "ต่ำกว่าตลิ่ง (ม.)"),
         st(4, "107", "0.20", "ล้นตลิ่ง (ม.)", "2026-12-28 00:00"), st(5, None, "", "")]}}
@@ -245,6 +245,20 @@ def test_feeds_drop_broken_stations_and_expired_events():
     assert len(parse_road([{**road, "stop": "2026-12-30 13:30:00"}, {**road, "stop": "2026-12-30 12:30:00"}, {**road, "icon": "event", "stop": "2027-01-01 00:00:00"}], now)) == 1
     rain = {"rain_24h": 95, "rainfall_datetime": "2026-12-30 12:00", "station": {"id": 9, "tele_station_lat": 18, "tele_station_long": 100}, "geocode": geo}
     assert parse_rain({"data": [rain, {**rain, "rain_24h": 10}]}, now)[0]["level"] == "HIGH"
+
+
+def test_river_trend_needs_an_hour_and_ignores_jumps():
+    from src.web.feeds import rise_cm
+    assert rise_cm([(0, 1.0), (3600, 1.2)]) == 20 and rise_cm([(0, 9.0), (7200, 1.0), (14400, 1.1)]) == 10
+    assert rise_cm([(0, 1.0), (600, 1.5)]) is None and rise_cm([(0, 1.0), (3600, 9.0)]) is None
+
+
+def test_old_dam_readings_are_dropped():
+    from src.web.feeds import parse_dams
+    now = 1798610000
+    dam = {"dam_date": "2026-12-30", "dam_storage_percent": 51.7, "dam": {"id": 1, "dam_name": {"th": "ลำปาว"}, "dam_lat": 16.6, "dam_long": 103.4}}
+    got = parse_dams({"data": {"dam_daily": [dam, {**dam, "dam_date": "2026-12-29", "dam_storage_percent": 81}, {**dam, "dam_date": "2020-11-09"}, {**dam, "dam_storage_percent": None}, {**dam, "dam_storage_percent": 0}]}}, now)
+    assert [d["pct"] for d in got] == [52]
 
 
 def test_rain_outlook_uses_the_heaviest_three_days_of_each_window():
